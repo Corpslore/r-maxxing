@@ -67,6 +67,10 @@ function skinOf() {
 }
 
 let S = load();
+// The gift shop: the daily rules, the daily mission, a new hat every day, and the INT/WIS meters with their +WIS
+// splashes. Off since v38 (2026-11-25): the simulated testers switched all of it off ("the diary is the app,
+// everything else is the gift shop"). The code stays behind this one switch until real people say otherwise.
+const GIFT_SHOP = false;
 ensureCloset();
 let view = { name: 'home' };
 let timerId = null;
@@ -188,6 +192,7 @@ const recordText = () => {
   return s == null ? null : C.fmtClock(s);
 };
 function ruleNow() {
+  if (!GIFT_SHOP) return null;
   const today = C.dateKey();
   const id = C.ruleOn(S.receipts, today, shown());
   if (!id || !RULES[id]) return null;
@@ -197,6 +202,7 @@ function ruleNow() {
 }
 // Tomorrow's rule, once something's been done today. Before that, today's is the one that matters.
 function ruleTomorrow() {
+  if (!GIFT_SHOP) return null;
   const today = C.dateKey();
   if (!showedToday()) return null;
   const id = C.ruleOn(S.receipts, tomorrowKey(), [...shown(), today]);
@@ -465,18 +471,18 @@ VIEWS.home = () => {
       <section class="hero">
         <button class="hero-brain" data-a="poke" aria-label="Poke the brain">${brainSVG(w, 'wobble')}${stickerSVG('NOT A THOUGHT ★ HEAD EMPTY ★ ')}<span class="bubble" aria-live="polite"></span></button>
         <h1 class="score">${w}% <small>WRINKLED${S.streak > 1 ? ` · ${S.streak}-DAY STREAK` : ''}</small></h1>
-        ${statBars(w, S.wis)}
-        ${S.receipts.length < 3 ? '<p class="lower-better">LOWER IS BETTER. 0% IS THE DREAM.</p>' : credLine()}
+        ${GIFT_SHOP ? statBars(w, S.wis) : ''}
+        ${S.receipts.length < 3 || !GIFT_SHOP ? '<p class="lower-better">LOWER IS BETTER. 0% IS THE DREAM.</p>' : ''}${S.receipts.length < 3 ? '' : credLine()}
       </section>
       ${lateNightCard()}
       ${onFileCard()}
       ${ruleCard()}
       <button class="btn mega" data-a="start">${homeCta()}</button>
-      <button class="daily ${done ? 'done' : ''}" data-a="daily" ${done ? 'disabled' : ''}>
+      ${GIFT_SHOP ? `<button class="daily ${done ? 'done' : ''}" data-a="daily" ${done ? 'disabled' : ''}>
         <span class="eyebrow">Today’s mission #${n}</span>
         <strong>${esc(dailyMove(today))}</strong>
         <span class="tag">${done ? 'DONE' : 'DO IT'}</span>
-      </button>
+      </button>` : ''}
       <div class="home-links ${S.receipts.length ? 'three' : ''}">
         <button class="mini-link" data-a="objection">BUT WHAT IF…</button>
         <button class="mini-link" data-a="spin">SPIN A DARE</button>
@@ -733,7 +739,7 @@ VIEWS.verdict = () => {
       back: false,
       top: '<div style="flex:1"></div>',
       sub: esc(sub),
-      body: `<p class="pill">+${r.fu.wis || 1} WIS</p>${r.fu.type === 'plan' && ['talked', 'decided'].includes(res) ? (view.noted || noteSince(r) ? savedHTML(r, view.noted || noteSince(r)) : updateForm(r, true)) : ''}${r.fu.type === 'plan' && ['talked', 'decided'].includes(res) && ['done', 'dated'].includes(r.fu.state) ? `<div class="verdict-date">${dateChooser(r, false, res === 'decided' ? THREADS.stillLeft : { title: FOLLOW_UP.date.next, sub: FOLLOW_UP.date.nextSub })}</div>` : ''}`,
+      body: `${GIFT_SHOP ? `<p class="pill">+${r.fu.wis || 1} WIS</p>` : ''}${r.fu.type === 'plan' && ['talked', 'decided'].includes(res) ? (view.noted || noteSince(r) ? savedHTML(r, view.noted || noteSince(r)) : updateForm(r, true)) : ''}${r.fu.type === 'plan' && ['talked', 'decided'].includes(res) && ['done', 'dated'].includes(r.fu.state) ? `<div class="verdict-date">${dateChooser(r, false, res === 'decided' ? THREADS.stillLeft : { title: FOLLOW_UP.date.next, sub: FOLLOW_UP.date.nextSub })}</div>` : ''}`,
       slam: true,
       foot: `<button class="btn mega" data-a="share-verdict">SHARE THIS</button>
         <button class="btn ghost" data-a="tab" data-to="home">MOVE ON</button>`,
@@ -991,7 +997,7 @@ function trialVerdictView(t, e) {
       top: '<div style="flex:1"></div>',
       slam: true,
       sub: esc(sub),
-      body: `${cred}<div class="sentence"><p class="eyebrow">${TRIAL.sentence.eyebrow}</p><p>${sentence}</p></div><p class="pill">+1 WIS</p>`,
+      body: `${cred}<div class="sentence"><p class="eyebrow">${TRIAL.sentence.eyebrow}</p><p>${sentence}</p></div>${GIFT_SHOP ? '<p class="pill">+1 WIS</p>' : ''}`,
       foot: `<button class="btn mega" data-a="trial-sentence">${TRIAL.sentence.go}</button>
         <button class="btn ghost" data-a="share-trial">SHARE THE VERDICT</button>
         <button class="link" data-a="tab" data-to="home">${TRIAL.sentence.later}</button>`,
@@ -1738,7 +1744,7 @@ function finishLoop() {
   // At most one new piece a day, so the closet fills over weeks, not one night.
   // Not after a one-way door: a party hat right after naming the thing you hide reads wrong. It comes next time.
   const think = L.verdict === 'think';
-  const drip = counts && !think && S.lastDripDay !== today ? C.dripDue(finished, S.closet, S.closetOrder, DRIP_AT) : null;
+  const drip = GIFT_SHOP && counts && !think && S.lastDripDay !== today ? C.dripDue(finished, S.closet, S.closetOrder, DRIP_AT) : null;
   if (drip) {
     S.closet.push(drip);
     S.lastDripDay = today;
@@ -1859,10 +1865,11 @@ VIEWS.close = () => {
   }
   const intDelta = C.intOf(before) - C.intOf(after);
   const bailed = r.outcome === 'bailed';
-  const stats = bailed ? 'NO PENALTY' : [intDelta ? `−${intDelta} INT` : '', `+${wisDelta} WIS`].filter(Boolean).join(' · ');
-  const levelLines = bailed ? 'NO|PENALTY.' : [view.rule?.head || '', r.legendary ? 'LEGENDARY' : '', intDelta ? `−${intDelta} INT` : '', `+${wisDelta} WIS`].filter(Boolean).join('|');
+  const meters = GIFT_SHOP ? [intDelta ? `−${intDelta} INT` : '', `+${wisDelta} WIS`] : [];
+  const stats = bailed ? 'NO PENALTY' : meters.filter(Boolean).join(' · ');
+  const levelLines = bailed ? 'NO|PENALTY.' : [view.rule?.head || '', r.legendary ? 'LEGENDARY' : '', ...meters].filter(Boolean).join('|');
   // The full-screen splash: the day's first receipt, a rule result, a legendary one, or a bail. Not every round.
-  const overlay = fresh && view.splash ? `<div class="levelup ${bailed ? 'sad' : `f-${flash || 'sun'}`}" id="levelup" data-a="skip-level">${big(levelLines, { max: 190, slam: true, center: true })}</div>` : '';
+  const overlay = fresh && view.splash && levelLines ? `<div class="levelup ${bailed ? 'sad' : `f-${flash || 'sun'}`}" id="levelup" data-a="skip-level">${big(levelLines, { max: 190, slam: true, center: true })}</div>` : '';
   // The cliffhanger (brain court, or tomorrow's rule), picked in finishLoop: once a day, on the first receipt that has one.
   const court = view.tease?.court || null;
   const ruleNext = view.tease?.rule || null;
@@ -2193,7 +2200,7 @@ VIEWS.news = () => {
       back: false,
       top: '<div style="flex:1"></div>',
       sub: esc(W.sub),
-      body: `${yes ? `<p class="pill">+${r.fu.wis} WIS</p>` : ''}${written ? savedHTML(r, written) + nextFromNote(r, written) : updateForm(r, true, true)}${['done', 'dated'].includes(r.fu.state) ? `<div class="verdict-date">${dateChooser(r, false, yes ? THREADS.stillLeft : more ? WAIT.moreNext : WAIT.noNext)}</div>` : ''}`,
+      body: `${yes && GIFT_SHOP ? `<p class="pill">+${r.fu.wis} WIS</p>` : ''}${written ? savedHTML(r, written) + nextFromNote(r, written) : updateForm(r, true, true)}${['done', 'dated'].includes(r.fu.state) ? `<div class="verdict-date">${dateChooser(r, false, yes ? THREADS.stillLeft : more ? WAIT.moreNext : WAIT.noNext)}</div>` : ''}`,
       slam: yes,
       foot: '<button class="btn mega" data-a="tab" data-to="home">MOVE ON</button>',
     }),
@@ -2224,7 +2231,7 @@ VIEWS.threadDone = () => {
       back: false,
       top: '<div style="flex:1"></div>',
       sub: esc(fill(D.sub[n > 2 ? 1 : 0], { ago: C.agoWord(r.at, C.dateKey()).toLowerCase(), n })),
-      body: `<p class="pill">+${Math.min(n, 5)} WIS</p>${relatedHTML(r)}`,
+      body: `${GIFT_SHOP ? `<p class="pill">+${Math.min(n, 5)} WIS</p>` : ''}${relatedHTML(r)}`,
       slam: true,
       foot: '<button class="btn mega" data-a="tab" data-to="home">MOVE ON</button>',
     }).replace('<h1 class="fit', `<p class="whine">“${esc(D.q)}”</p><h1 class="fit`),
@@ -2675,7 +2682,7 @@ function refreshNudges() {
   const times = C.nudgeTimes({ hour: S.nudge.h, minute: S.nudge.m || 0, doneToday: S.lastDay === C.dateKey() });
   const lines = C.shuffled(NUDGE_LINES).map((l) => C.addr(l, S.who));
   // The day's rule, by name only.
-  const rule = times[0] && C.ruleOn(S.receipts, C.dateKey(times[0]), shown());
+  const rule = GIFT_SHOP && times[0] && C.ruleOn(S.receipts, C.dateKey(times[0]), shown());
   if (rule && RULES[rule]) lines.unshift(fill(RULES.nudge, { name: RULES[rule].name, tease: RULES[rule].tease }));
   // A follow-up that will be due goes out first. Lock screens are public, so never the thing or a name.
   const fu = C.followUpDue(S.receipts, C.dateKey(new Date(Date.now() + 86400000)));
@@ -4052,7 +4059,7 @@ function boot() {
   if (S.w == null) return go('intro', { i: 0 });
 
   const today = C.dateKey();
-  if (S.lastSeen) {
+  if (GIFT_SHOP && S.lastSeen) {
     const grown = C.regrow(S.w, S.startW ?? S.w, C.dayDiff(S.lastSeen, today));
     if (grown > S.w) {
       S.w = grown;

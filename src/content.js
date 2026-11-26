@@ -593,7 +593,7 @@ export const TIMER_LINES = [
 // Daily nudges in the iPhone app. No guilt, no owl threats.
 export const NUDGE_LINES = [
   'One tiny thing. Then you’re free.',
-  'Today’s mission is small. Like, really small.',
+  'One small thing. Like, really small.',
   'Your brain is getting wrinkly. One move smooths it.',
   'The thing you’re avoiding takes nine seconds.',
   'Not a thought. Just one move.',
